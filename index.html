@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PFCカウンター Pro</title>
+    <style>
+        body { font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 15px; background: #f0f2f5; color: #333; }
+        .card { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        h2 { margin-top: 0; font-size: 1.1rem; border-left: 4px solid #007bff; padding-left: 10px; margin-bottom: 15px; }
+        
+        .goal-header { display: flex; align-items: center; justify-content: space-between; background: #f8f9fa; padding: 15px; border-radius: 8px; margin-bottom: 20px; border: 1px dashed #007bff; }
+        
+        .progress-item { margin-bottom: 18px; }
+        .progress-label { display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 6px; font-weight: bold; }
+        .progress-bar-bg { background: #e9ecef; border-radius: 4px; height: 14px; width: 100%; overflow: hidden; }
+        .progress-bar-fill { height: 100%; transition: width 0.3s ease-in-out; }
+        
+        .color-cal { background: #007bff; }
+        .color-p { background: #e83e8c; }
+        .color-f { background: #fd7e14; }
+        .color-c { background: #20c997; }
+
+        .btn { border: none; padding: 12px; border-radius: 6px; cursor: pointer; font-size: 0.9rem; transition: 0.2s; font-weight: bold; }
+        .btn-primary { background: #007bff; color: white; width: 100%; }
+        .btn-quick { background: #ffffff; color: #333; margin: 4px; border: 1px solid #dee2e6; position: relative; padding: 8px 12px; min-width: 80px; text-align: center; }
+        
+        .q-del { position: absolute; top: -5px; right: -5px; background: #dc3545; color: white; border-radius: 50%; width: 20px; height: 20px; font-size: 12px; display: none; line-height: 20px; text-align: center; border: 2px solid white; }
+        .edit-mode .q-del { display: block; }
+
+        input, textarea { width: 100%; padding: 10px; margin-bottom: 10px; border: 1px solid #ddd; border-radius: 6px; font-size: 1rem; box-sizing: border-box; }
+        .grid-input { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+        
+        /* ログ項目のスタイル改善 */
+        .log-item { padding: 10px 0; border-bottom: 1px dotted #ccc; font-size: 0.85rem; }
+        .log-row-top { display: flex; justify-content: space-between; font-weight: bold; margin-bottom: 2px; }
+        .log-row-bottom { display: flex; justify-content: space-between; color: #666; font-size: 0.75rem; }
+        .del-text { color: #dc3545; cursor: pointer; margin-left: 10px; font-weight: bold; font-size: 1.1rem; line-height: 1; }
+
+        #adjust-area { background: #fff9db; border: 2px solid #fab005; display: none; padding: 15px; border-radius: 8px; margin-bottom: 20px; }
+        summary { cursor: pointer; font-size: 0.9rem; font-weight: bold; color: #555; padding: 5px 0; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h2>🎯 今日の進捗</h2>
+    <div class="goal-header">
+        <div>
+            <span style="font-size: 0.75rem; color: #666;">目標 (kcal)</span>
+            <input type="number" id="goal-cal" oninput="saveGoal()" style="width: 100px; margin: 5px 0 0 0; font-weight: bold;">
+        </div>
+        <button onclick="resetDaily()" style="background:#fceaea; border:1px solid #f5c6cb; color:#721c24; padding:8px; border-radius:4px; font-size:0.7rem;">全リセット</button>
+    </div>
+
+    <div class="progress-item"><div class="progress-label"><span>🔥 カロリー</span><span id="txt-cal">0 / 0 kcal</span></div><div class="progress-bar-bg"><div id="bar-cal" class="progress-bar-fill color-cal"></div></div></div>
+    <div class="progress-item"><div class="progress-label"><span style="color: #e83e8c;">🥩 P</span><span id="txt-p">0 / 0 g</span></div><div class="progress-bar-bg"><div id="bar-p" class="progress-bar-fill color-p"></div></div></div>
+    <div class="progress-item"><div class="progress-label"><span style="color: #fd7e14;">🥑 F</span><span id="txt-f">0 / 0 g</span></div><div class="progress-bar-bg"><div id="bar-f" class="progress-bar-fill color-f"></div></div></div>
+    <div class="progress-item"><div class="progress-label"><span style="color: #20c997;">🍚 C</span><span id="txt-c">0 / 0 g</span></div><div class="progress-bar-bg"><div id="bar-c" class="progress-bar-fill color-c"></div></div></div>
+</div>
+
+<!-- 調整エリア -->
+<div id="adjust-area" class="card">
+    <h3 id="adj-title" style="margin-top:0; font-size:1rem;">調整</h3>
+    <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 10px;">
+        <input type="number" id="adj-val" style="margin-bottom:0;" inputmode="decimal">
+        <span id="adj-unit" style="font-weight:bold; min-width: 40px;">g</span>
+        <button class="btn btn-primary" onclick="confirmAdjustAdd()">追加</button>
+    </div>
+    <button class="btn" onclick="cancelAdjust()" style="background:#eee; width:100%; padding: 8px;">キャンセル</button>
+</div>
+
+<div class="card" id="quick-area">
+    <div style="display: flex; justify-content: space-between; align-items: center;">
+        <h2>⚡ クイック登録</h2>
+        <button onclick="toggleEditMode()" id="edit-btn" style="padding:4px 8px; font-size:0.7rem;">編集</button>
+    </div>
+    <div id="quick-buttons" style="display: flex; flex-wrap: wrap; gap: 5px;"></div>
+</div>
+
+<!-- 新規登録を折りたたみに変更 -->
+<div class="card">
+    <details>
+        <summary>✍️ 新規品目を登録する</summary>
+        <div style="margin-top:15px;">
+            <input type="text" id="in-name" placeholder="メニュー名">
+            <div class="grid-input">
+                <input type="number" id="in-val" placeholder="分量" inputmode="decimal">
+                <input type="text" id="in-unit" placeholder="単位 (杯/g等)">
+                <input type="number" id="in-cal" placeholder="kcal" inputmode="decimal">
+                <input type="number" id="in-p" placeholder="P(g)" inputmode="decimal">
+                <input type="number" id="in-f" placeholder="F(g)" inputmode="decimal">
+                <input type="number" id="in-c" placeholder="C(g)" inputmode="decimal">
+            </div>
+            <div style="display: flex; gap: 10px;">
+                <button class="btn btn-primary" onclick="addFromInput(false)">ログに追加</button>
+                <button class="btn" onclick="addFromInput(true)" style="background:#6c757d; color:white; flex-shrink:0;">クイック保存</button>
+            </div>
+        </div>
+    </details>
+</div>
+
+<div class="card">
+    <details open> <!-- デフォルトで開くように設定 -->
+        <summary>📝 今日のログを表示</summary>
+        <div id="log-list" style="margin-top:10px;"></div>
+    </details>
+    
+    <div style="margin-top: 30px; border-top: 1px solid #eee; padding-top: 15px;">
+        <details>
+            <summary style="font-size: 0.75rem; color: #999; text-align: center;">データ管理</summary>
+            <textarea id="data-io" rows="3" style="font-size: 0.7rem; margin-top: 10px; background:#fafafa;"></textarea>
+            <div style="display: flex; gap: 5px;">
+                <button class="btn" onclick="exportData()" style="flex:1; font-size: 0.7rem; background:#6c757d; color:white; padding:8px;">書き出し</button>
+                <button class="btn" onclick="importData()" style="flex:1; background:#17a2b8; color:white; font-size: 0.7rem; padding:8px;">読込み</button>
+            </div>
+        </details>
+    </div>
+</div>
+
+<script>
+    let dailyLog = JSON.parse(localStorage.getItem('pfc_log')) || [];
+    let quickMenu = JSON.parse(localStorage.getItem('pfc_quick')) || [];
+    let goalCal = parseFloat(localStorage.getItem('pfc_goal')) || 2000;
+    let isEditMode = false;
+    let currentAdjIndex = null;
+
+    document.getElementById('goal-cal').value = goalCal;
+
+    function render() {
+        let totals = { cal: 0, p: 0, f: 0, c: 0 };
+        const logList = document.getElementById('log-list');
+        logList.innerHTML = '';
+
+        dailyLog.forEach((item, i) => {
+            totals.cal += Number(item.cal); totals.p += Number(item.p); totals.f += Number(item.f); totals.c += Number(item.c);
+            
+            // ログの表示形式を詳細化
+            logList.innerHTML += `
+                <div class="log-item">
+                    <div class="log-row-top">
+                        <span>${item.name} (${Number(item.gram).toFixed(1)}${item.unit || 'g'})</span>
+                        <span>${Math.round(item.cal)} kcal <span class="del-text" onclick="deleteLog(${i})">×</span></span>
+                    </div>
+                    <div class="log-row-bottom">
+                        <span>P: ${item.p.toFixed(1)}g / F: ${item.f.toFixed(1)}g / C: ${item.c.toFixed(1)}g</span>
+                    </div>
+                </div>`;
+        });
+
+        const target = { cal: goalCal, p: (goalCal * 0.4) / 4, f: (goalCal * 0.2) / 9, c: (goalCal * 0.4) / 4 };
+        updateBar('cal', totals.cal, target.cal, 'kcal');
+        updateBar('p', totals.p, target.p, 'g');
+        updateBar('f', totals.f, target.f, 'g');
+        updateBar('c', totals.c, target.c, 'g');
+
+        const qButtons = document.getElementById('quick-buttons');
+        qButtons.innerHTML = '';
+        quickMenu.forEach((item, i) => {
+            qButtons.innerHTML += `<button class="btn btn-quick" onclick="handleQuickClick(${i})">${item.name}<br><small style="color:#999">${item.gram}${item.unit || 'g'}</small><span class="q-del" onclick="deleteQuick(event, ${i})">×</span></button>`;
+        });
+
+        localStorage.setItem('pfc_log', JSON.stringify(dailyLog));
+        localStorage.setItem('pfc_quick', JSON.stringify(quickMenu));
+        localStorage.setItem('pfc_goal', goalCal);
+    }
+
+    function updateBar(id, cur, tar, unit) {
+        const percent = tar > 0 ? Math.min(100, (cur / tar) * 100) : 0;
+        document.getElementById(`bar-${id}`).style.width = percent + "%";
+        document.getElementById(`txt-${id}`).innerText = `${Math.round(cur)} / ${Math.round(tar)} ${unit} (${Math.floor(percent)}%)`;
+    }
+
+    function addFromInput(isQuick) {
+        const item = {
+            name: document.getElementById('in-name').value || '食事',
+            gram: parseFloat(document.getElementById('in-val').value) || 1,
+            unit: document.getElementById('in-unit').value || 'g',
+            cal: parseFloat(document.getElementById('in-cal').value) || 0,
+            p: parseFloat(document.getElementById('in-p').value) || 0,
+            f: parseFloat(document.getElementById('in-f').value) || 0,
+            c: parseFloat(document.getElementById('in-c').value) || 0
+        };
+        isQuick ? quickMenu.push(item) : dailyLog.push(item);
+        render();
+        ['in-name','in-val','in-unit','in-cal','in-p','in-f','in-c'].forEach(id => document.getElementById(id).value = '');
+    }
+
+    function handleQuickClick(i) {
+        if (isEditMode) return;
+        currentAdjIndex = i;
+        const item = quickMenu[i];
+        document.getElementById('adj-title').innerText = `【調整】${item.name}`;
+        document.getElementById('adj-val').value = item.gram;
+        document.getElementById('adj-unit').innerText = item.unit || 'g';
+        document.getElementById('adjust-area').style.display = 'block';
+        window.scrollTo(0, 0);
+    }
+
+    function confirmAdjustAdd() {
+        const baseItem = quickMenu[currentAdjIndex];
+        const newVal = parseFloat(document.getElementById('adj-val').value) || baseItem.gram;
+        const ratio = newVal / baseItem.gram;
+
+        dailyLog.push({
+            name: baseItem.name,
+            gram: newVal,
+            unit: baseItem.unit,
+            cal: baseItem.cal * ratio,
+            p: baseItem.p * ratio,
+            f: baseItem.f * ratio,
+            c: baseItem.c * ratio
+        });
+        
+        cancelAdjust();
+        render();
+    }
+
+    function cancelAdjust() { document.getElementById('adjust-area').style.display = 'none'; currentAdjIndex = null; }
+    function toggleEditMode() { isEditMode = !isEditMode; document.getElementById('quick-area').classList.toggle('edit-mode', isEditMode); document.getElementById('edit-btn').innerText = isEditMode ? '完了' : '編集'; }
+    function deleteQuick(e, i) { e.stopPropagation(); quickMenu.splice(i, 1); render(); }
+    function deleteLog(i) { dailyLog.splice(i, 1); render(); }
+    function resetDaily() { if(confirm('今日の記録をすべて消去しますか？')) { dailyLog = []; render(); } }
+    function saveGoal() { goalCal = parseFloat(document.getElementById('goal-cal').value) || 0; render(); }
+    function exportData() { document.getElementById('data-io').value = JSON.stringify({ quick: quickMenu, log: dailyLog, goal: goalCal }); alert('書き出しました。'); }
+    function importData() { try { const d = JSON.parse(document.getElementById('data-io').value); quickMenu=d.quick; dailyLog=d.log; goalCal=d.goal; document.getElementById('goal-cal').value = goalCal; render(); alert('復元完了'); } catch(e){ alert('データ形式エラー'); } }
+
+    render();
+</script>
+</body>
+</html>
